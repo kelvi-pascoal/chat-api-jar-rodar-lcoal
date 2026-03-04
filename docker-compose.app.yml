@@ -1,0 +1,53 @@
+version: '3.5'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: chat_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: foursales
+      MYSQL_DATABASE: chat
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: ms-chat-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "9095:9095"
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/chat?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: foursales
+      SPRING_PROFILES_ACTIVE: local
+      # Ensure the app connects to the kafka service by service name in the same compose network
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka1:9092
+      # Also set Spring Cloud Stream Kafka binder properties so the binder uses the internal broker
+      SPRING_CLOUD_STREAM_KAFKA_BINDER_BROKERS: kafka1:9092
+      SPRING_CLOUD_STREAM_KAFKA_BINDER_ZK_NODES: zookeeper1:2181
+      # Some projects use this variant; include for compatibility
+      SPRING_CLOUD_STREAM_BINDER_KAFKA_BROKERS: kafka1:9092
+    networks:
+      - default
+    healthcheck:
+      # the app runs under context path /ms-chat/api/v1 so actuator is available there
+      test: ["CMD-SHELL", "curl -f http://localhost:9095/ms-chat/api/v1/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+volumes:
+  mysql_data:

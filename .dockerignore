@@ -1,0 +1,10 @@
+target
+.git
+.idea
+*.md
+*.log
+node_modules
+/.mvn
+/.gradle
+build
+**/*.class
